@@ -5,6 +5,7 @@ import Week from "./Week";
 import NewFoods from "./NewFoods";
 import Reactions from "./Reactions";
 import Catalog from "./Catalog";
+import Recipes from "./Recipes";
 import { Reveal } from "./motion";
 
 const POLL_MS = 20000;
@@ -13,6 +14,7 @@ const TABS = [
   { id: "semana", label: "Semana" },
   { id: "nuevos", label: "Alimentos nuevos" },
   { id: "reacciones", label: "Reacciones" },
+  { id: "recetas", label: "Recetas" },
   { id: "catalogo", label: "Catálogo" },
 ];
 
@@ -141,6 +143,7 @@ export default function App() {
         {tab === "reacciones" && (
           <Reactions {...shared} draft={reactionDraft} clearDraft={() => setReactionDraft(null)} />
         )}
+        {tab === "recetas" && <Recipes {...shared} />}
         {tab === "catalogo" && <Catalog {...shared} />}
       </main>
     </>

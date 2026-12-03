@@ -57,3 +57,20 @@ export function addReaction(date, symptoms, suspects, note) {
 export function deleteReaction(id) {
   return postAction({ action: "deleteReaction", id });
 }
+
+// photo: "keep" | "remove" | data URL de un JPEG nuevo.
+export function saveRecipe(id, recipe, photo = "keep") {
+  return postAction({ action: "saveRecipe", id, recipe, photo });
+}
+
+export function setRecipeLiked(id, liked) {
+  return postAction({ action: "setRecipeLiked", id, liked });
+}
+
+export function deleteRecipe(id) {
+  return postAction({ action: "deleteRecipe", id });
+}
+
+export function photoUrl(photo) {
+  return `${ENDPOINT}?foto=${photo}`;
+}
