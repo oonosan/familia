@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ALLERGENS, FOODS, GROUPS, GROUP_BY_ID } from "./foods";
-import { STATUS_LABEL, customKey, statusOf } from "./logic";
+import { STATUS_LABEL, capitalize, customFoods, customKey, statusOf } from "./logic";
 
 export function normalize(s) {
   return s
@@ -24,7 +24,7 @@ export function GroupTag({ groupId }) {
   );
 }
 
-// Chip de un alimento con el color de su grupo y un marco según su estado.
+// Chip de un alimento: punto con el color de su grupo y fondo según su estado.
 export function FoodChip({ name, group, status, onClick, children }) {
   const g = GROUP_BY_ID[group];
   const Tag = onClick ? "button" : "span";
@@ -36,8 +36,7 @@ export function FoodChip({ name, group, status, onClick, children }) {
       onClick={onClick}
       title={status ? STATUS_LABEL[status] : "No introducido"}
     >
-      {status === "prueba" && "🧪 "}
-      {status === "reaccion" && "⚠️ "}
+      <i className="chip-dot" aria-hidden="true" />
       {name}
       {children}
     </Tag>
@@ -75,7 +74,9 @@ export function FoodPicker({ state, onPick, onlyNew = false, exclude = new Set()
   const q = normalize(query.trim());
 
   const results = useMemo(() => {
-    const list = FOODS.map((f) => ({ ...f, key: f.id, status: statusOf(state, f.id) })).filter(
+    // Catálogo + lo que ya se cargó a mano alguna vez (con su nombre y grupo).
+    const all = [...FOODS.map((f) => ({ ...f, key: f.id })), ...customFoods(state).values()];
+    const list = all.map((f) => ({ ...f, status: statusOf(state, f.key) })).filter(
       (f) => !exclude.has(f.key) && (!onlyNew || !f.status)
     );
     if (q) return list.filter((f) => normalize(f.name).includes(q));
@@ -90,15 +91,15 @@ export function FoodPicker({ state, onPick, onlyNew = false, exclude = new Set()
       );
     }
     return [
-      { title: "🧪 En prueba", foods: results.filter((f) => f.status === "prueba") },
-      { title: "✅ Ya introducidos", foods: results.filter((f) => f.status === "seguro") },
+      { title: "En prueba", foods: results.filter((f) => f.status === "prueba") },
+      { title: "Ya introducidos", foods: results.filter((f) => f.status === "seguro") },
     ].filter((s) => s.foods.length);
   }, [results, q, onlyNew]);
 
   const exactMatch = results.some((f) => normalize(f.name) === q);
 
   function pickCustom() {
-    const name = query.trim();
+    const name = capitalize(query);
     onPick({ key: customKey(name), name, group: customGroup || null, custom: true });
     setQuery("");
   }
@@ -117,7 +118,7 @@ export function FoodPicker({ state, onPick, onlyNew = false, exclude = new Set()
 
       {sections.map((s, i) => (
         <div key={s.title || i} className="picker-section">
-          {s.title && <h3>{s.title}</h3>}
+          {s.title && <h3 className="eyebrow">{s.title}</h3>}
           <div className="chip-wrap">
             {s.foods.map((f) => (
               <FoodChip key={f.key} name={f.name} group={f.group} status={f.status} onClick={() => onPick(f)}>

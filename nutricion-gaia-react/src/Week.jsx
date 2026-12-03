@@ -3,6 +3,7 @@ import { GROUPS } from "./foods";
 import {
   SLOTS,
   TRIAL_DAYS,
+  activeTrials,
   addDays,
   analyzeDays,
   foodInfo,
@@ -15,11 +16,14 @@ import {
   weekStart,
   weekdayShort,
   formatShort,
+  trialDay,
 } from "./logic";
 import { FoodChip } from "./ui";
+import { PageIntro, Reveal } from "./motion";
 import MealEditor from "./MealEditor";
+import artwork from "./assets/frutillas.webp";
 
-export default function Week({ state, run, busy, today }) {
+export default function Week({ state, run, busy, today, goTo }) {
   const [start, setStart] = useState(() => weekStart(today));
   const [editing, setEditing] = useState(null); // { date, slot }
   const days = weekDays(start);
@@ -43,26 +47,36 @@ export default function Week({ state, run, busy, today }) {
 
   const analysis = useMemo(() => analyzeDays(state, days), [state, days.join()]);
 
+  const isCurrent = start === weekStart(today);
+
   return (
     <>
-      <div className="week-nav">
+      <PageIntro eyebrow="Registro semanal" title="Lo que comió Gaia esta semana.">
+        Tocá un casillero para cargar lo que comió. Cada punto de color debajo del día es un grupo de alimentos.
+      </PageIntro>
+
+      <WeekHero state={state} analysis={analysis} today={today} goTo={goTo} />
+
+      <Reveal className="week-nav" delay={0.2}>
         <button type="button" className="round-btn" aria-label="Semana anterior" onClick={() => setStart(addDays(start, -7))}>
           ‹
         </button>
         <div className="week-label">
-          <strong>Semana del {weekLabel(start)}</strong>
-          {start !== weekStart(today) && (
-            <button type="button" className="btn-link small" onClick={() => setStart(weekStart(today))}>
-              Ir a esta semana
-            </button>
-          )}
+          <span className="eyebrow">{isCurrent ? "Esta semana" : "Otra semana"}</span>
+          <strong>{weekLabel(start)}</strong>
         </div>
         <button type="button" className="round-btn" aria-label="Semana siguiente" onClick={() => setStart(addDays(start, 7))}>
           ›
         </button>
-      </div>
+        {!isCurrent && (
+          <button type="button" className="btn-secondary small today-btn" onClick={() => setStart(weekStart(today))}>
+            Hoy
+          </button>
+        )}
+      </Reveal>
 
-      <div className="week-scroll" ref={scrollRef}>
+      <Reveal className="week-scroll" delay={0.3}>
+      <div className="week-scroll-inner" ref={scrollRef}>
         <table className="week-grid">
           <thead>
             <tr>
@@ -72,7 +86,8 @@ export default function Week({ state, run, busy, today }) {
                 return (
                   <th key={d} className={d === today ? "is-today" : ""}>
                     <div className="day-name">
-                      {weekdayShort(d)} <span>{formatShort(d)}</span>
+                      <span className="day-week">{weekdayShort(d)}</span>
+                      <span className="day-date">{formatShort(d)}</span>
                     </div>
                     <div className="day-dots" title="Grupos de alimentos del día">
                       {GROUPS.map((g) => (
@@ -119,6 +134,7 @@ export default function Week({ state, run, busy, today }) {
           </tbody>
         </table>
       </div>
+      </Reveal>
 
       <p className="legend">
         <FoodChip name="Introducido" status="seguro" /> <FoodChip name="En prueba" status="prueba" />{" "}
@@ -141,15 +157,81 @@ export default function Week({ state, run, busy, today }) {
   );
 }
 
+// Franja con la ilustración y tarjetas flotantes, como el hero de Invérix.
+function WeekHero({ state, analysis, today, goTo }) {
+  const trials = activeTrials(state);
+  const missing = analysis.groups.filter((g) => g.level === "falta");
+
+  return (
+    <Reveal className="hero-art" delay={0.15}>
+      <img className="hero-img" src={artwork} alt="" />
+      <div className="float-card summary-card">
+        <div className="float-head">
+          <div>
+            <p className="eyebrow">Resumen</p>
+            <h3>Semana en curso</h3>
+          </div>
+        </div>
+        <ul className="kv">
+          <li>
+            <span>Días registrados</span>
+            <span className="kv-val">{analysis.recordedDays}/7</span>
+          </li>
+          <li>
+            <span>Alimentos distintos</span>
+            <span className="kv-val">{analysis.distinct.length}</span>
+          </li>
+          <li>
+            <span>Grupos que faltan</span>
+            {analysis.recordedDays === 0 ? (
+              <span className="pill pill-neutral">Sin datos</span>
+            ) : missing.length === 0 ? (
+              <span className="pill pill-ok">Ninguno</span>
+            ) : (
+              <span className="pill pill-warn">{missing.length}</span>
+            )}
+          </li>
+        </ul>
+      </div>
+
+      <div className="float-card trial-card">
+        <p className="eyebrow live">En prueba</p>
+        {trials.length === 0 ? (
+          <p className="trial-card-text">Ningún alimento nuevo ahora.</p>
+        ) : (
+          trials.map((t) => {
+            const day = trialDay(t, today);
+            return (
+              <p key={t.id} className="trial-card-text">
+                <strong>{foodInfo(t.food, t).name}</strong>{" "}
+                <span className="muted">
+                  {day <= TRIAL_DAYS ? `día ${day} de ${TRIAL_DAYS}` : "¿cómo le fue?"}
+                </span>
+              </p>
+            );
+          })
+        )}
+        <div className="trial-card-foot">
+          <span className="muted small">Uno nuevo cada {TRIAL_DAYS} días</span>
+          <button type="button" className="btn btn-xs" onClick={() => goTo("nuevos")}>
+            {trials.length ? "Ver prueba" : "Empezar"}
+          </button>
+        </div>
+      </div>
+    </Reveal>
+  );
+}
+
 function WeekAnalysis({ state, analysis }) {
   const { recordedDays, groups, nutrients, distinct } = analysis;
 
   if (recordedDays === 0) {
     return (
-      <section className="card">
-        <h2>¿Qué le puede estar faltando?</h2>
+      <Reveal as="section" className="card analysis">
+        <p className="eyebrow">Análisis</p>
+        <h2 className="serif">¿Qué le puede estar faltando?</h2>
         <p className="muted">Todavía no hay comidas registradas esta semana. Tocá un casillero del calendario para cargar lo que comió.</p>
-      </section>
+      </Reveal>
     );
   }
 
@@ -158,82 +240,90 @@ function WeekAnalysis({ state, analysis }) {
   const toIntroduce = suggestNewFoods(state, { groups: missingGroups, nutrients: missingNutrients }, 6);
 
   return (
-    <section className="card">
-      <h2>¿Qué le puede estar faltando?</h2>
-      <p className="muted">
-        {recordedDays} {recordedDays === 1 ? "día registrado" : "días registrados"} · {distinct.length} alimentos distintos
-      </p>
+    <>
+      <Reveal as="section" className="card analysis">
+        <p className="eyebrow">Análisis</p>
+        <h2 className="serif">¿Qué le puede estar faltando?</h2>
+        <p className="muted">
+          {recordedDays} {recordedDays === 1 ? "día registrado" : "días registrados"} · {distinct.length} alimentos distintos
+        </p>
 
-      <h3>Grupos de alimentos</h3>
-      <ul className="meter-list">
-        {groups.map(({ group, days, level }) => {
-          const safe = level !== "ok" ? safeFoodsWith(state, { group: group.id }) : [];
-          return (
-            <li key={group.id} className={`level-${level}`}>
-              <div className="meter-row">
-                <span className="meter-name">
-                  {group.emoji} {group.name}
-                </span>
-                <span className="meter-bar" style={{ "--g": group.color }}>
-                  <i style={{ width: `${(days / recordedDays) * 100}%` }} />
-                </span>
-                <span className="meter-count">
-                  {days}/{recordedDays}
-                </span>
-              </div>
-              {level !== "ok" && (
-                <p className="meter-hint">
-                  {level === "falta" ? "No comió en la semana." : "Apareció pocos días."}{" "}
-                  {safe.length > 0
-                    ? `Ya come: ${safe.map((f) => f.name).join(", ")}.`
-                    : "Todavía no introdujo ninguno de este grupo."}
-                  {group.id === "lacteos" && " Si toma teta o mamadera, cargalo en la fila Teta / mamadera."}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+        <p className="eyebrow section-label">Grupos de alimentos</p>
+        <ul className="meter-list">
+          {groups.map(({ group, days, level }, idx) => {
+            const safe = level !== "ok" ? safeFoodsWith(state, { group: group.id }) : [];
+            return (
+              <li key={group.id} className={`level-${level}`}>
+                <div className="meter-row">
+                  <span className="meter-name">
+                    <span className="icon-tile" style={{ "--g": group.color }} aria-hidden="true">
+                      {group.emoji}
+                    </span>
+                    {group.name}
+                  </span>
+                  <span className="meter-bar" style={{ "--g": group.color }}>
+                    <i style={{ "--w": `${(days / recordedDays) * 100}%`, "--d": `${0.2 + idx * 0.06}s` }} />
+                  </span>
+                  <span className="meter-count">
+                    {days}/{recordedDays}
+                  </span>
+                </div>
+                {level !== "ok" && (
+                  <p className="meter-hint">
+                    <span className={`pill ${level === "falta" ? "pill-bad" : "pill-warn"}`}>
+                      {level === "falta" ? "Falta" : "Poco"}
+                    </span>{" "}
+                    {safe.length > 0
+                      ? `Ya come: ${safe.map((f) => f.name).join(", ")}.`
+                      : "Todavía no introdujo ninguno de este grupo."}
+                    {group.id === "lacteos" && " Si toma teta o mamadera, cargalo en la fila Teta / mamadera."}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Reveal>
 
-      <h3>Nutrientes clave</h3>
-      <ul className="nutrient-list">
-        {nutrients.map(({ nutrient, days, foods, level }) => {
-          const others =
-            level !== "ok" ? safeFoodsWith(state, { nutrient: nutrient.id }).filter((f) => !foods.includes(f.name)) : [];
-          return (
-            <li key={nutrient.id} className={`level-${level}`}>
-              <div>
-                <strong>
-                  {level === "ok" ? "✅" : level === "poco" ? "🟡" : "🔴"} {nutrient.name}
-                </strong>{" "}
-                <span className="muted">
-                  {days === 0 ? "ningún día" : `${days} ${days === 1 ? "día" : "días"}`}
-                </span>
-              </div>
-              <div className="muted small">
-                {foods.length > 0 ? `De: ${foods.join(", ")}` : nutrient.info}
-              </div>
-              {others.length > 0 && <div className="small">Ya come: {others.map((f) => f.name).join(", ")}</div>}
-            </li>
-          );
-        })}
-      </ul>
+      <Reveal as="section" className="card analysis">
+        <p className="eyebrow">Nutrientes clave</p>
+        <h2 className="serif">De dónde viene cada nutriente.</h2>
+        <ul className="nutrient-list">
+          {nutrients.map(({ nutrient, days, foods, level }, idx) => {
+            const others =
+              level !== "ok" ? safeFoodsWith(state, { nutrient: nutrient.id }).filter((f) => !foods.includes(f.name)) : [];
+            return (
+              <Reveal as="li" key={nutrient.id} className={`tile level-${level}`} delay={idx * 0.05}>
+                <div className="tile-head">
+                  <span className={`status-dot ${level}`} aria-hidden="true" />
+                  <strong>{nutrient.name}</strong>
+                  <span className={`pill ${level === "ok" ? "pill-ok" : level === "poco" ? "pill-warn" : "pill-bad"}`}>
+                    {days === 0 ? "ningún día" : `${days} ${days === 1 ? "día" : "días"}`}
+                  </span>
+                </div>
+                <div className="muted small">{foods.length > 0 ? `De: ${foods.join(", ")}` : nutrient.info}</div>
+                {others.length > 0 && <div className="small">Ya come: {others.map((f) => f.name).join(", ")}</div>}
+              </Reveal>
+            );
+          })}
+        </ul>
 
-      {toIntroduce.length > 0 && (missingGroups.length > 0 || missingNutrients.length > 0) && (
-        <>
-          <h3>Para ir sumando (de a uno, cada {TRIAL_DAYS} días)</h3>
-          <div className="chip-wrap">
-            {toIntroduce.map((f) => (
-              <FoodChip key={f.id} name={f.name} group={f.group} status={null} />
-            ))}
-          </div>
-        </>
-      )}
+        {toIntroduce.length > 0 && (missingGroups.length > 0 || missingNutrients.length > 0) && (
+          <>
+            <p className="eyebrow section-label">Para ir sumando · de a uno, cada {TRIAL_DAYS} días</p>
+            <div className="chip-wrap">
+              {toIntroduce.map((f) => (
+                <FoodChip key={f.id} name={f.name} group={f.group} status={null} />
+              ))}
+            </div>
+          </>
+        )}
 
-      <p className="disclaimer">
-        Es orientativo, calculado con lo que cargaron en el calendario: no reemplaza lo que indique la nutricionista. La
-        vitamina D viene sobre todo del sol y no se cuenta acá.
-      </p>
-    </section>
+        <p className="disclaimer">
+          Es orientativo, calculado con lo que cargaron en el calendario: no reemplaza lo que indique la nutricionista. La
+          vitamina D viene sobre todo del sol y no se cuenta acá.
+        </p>
+      </Reveal>
+    </>
   );
 }

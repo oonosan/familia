@@ -4,13 +4,13 @@
 // Es información orientativa: ante cualquier duda, manda la nutricionista.
 
 export const GROUPS = [
-  { id: "verduras", name: "Verduras", emoji: "🥦", color: "#4f9a5b" },
-  { id: "frutas", name: "Frutas", emoji: "🍎", color: "#8e5bb5" },
-  { id: "cereales", name: "Cereales, papa y batata", emoji: "🍚", color: "#d39b2a" },
-  { id: "legumbres", name: "Legumbres", emoji: "🫘", color: "#8a5a3c" },
-  { id: "lacteos", name: "Lácteos", emoji: "🥛", color: "#4a86c5" },
-  { id: "carnes", name: "Carnes, pescado y huevo", emoji: "🍗", color: "#c8463d" },
-  { id: "grasas", name: "Aceites, semillas y frutos secos", emoji: "🫒", color: "#8c8a2e" },
+  { id: "verduras", name: "Verduras", emoji: "🥦", color: "#5f8a4e" },
+  { id: "frutas", name: "Frutas", emoji: "🍎", color: "#8a5f9e" },
+  { id: "cereales", name: "Cereales, papa y batata", emoji: "🍚", color: "#c08f2f" },
+  { id: "legumbres", name: "Legumbres", emoji: "🫘", color: "#8a6448" },
+  { id: "lacteos", name: "Lácteos", emoji: "🥛", color: "#4f7fae" },
+  { id: "carnes", name: "Carnes, pescado y huevo", emoji: "🍗", color: "#c0584a" },
+  { id: "grasas", name: "Aceites, semillas y frutos secos", emoji: "🫒", color: "#8a8a3c" },
 ];
 
 export const GROUP_BY_ID = Object.fromEntries(GROUPS.map((g) => [g.id, g]));

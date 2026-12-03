@@ -42,6 +42,10 @@ export function endTrial(id, result, date) {
   return postAction({ action: "endTrial", id, result, date });
 }
 
+export function editTrial(id, date) {
+  return postAction({ action: "editTrial", id, date });
+}
+
 export function deleteTrial(id) {
   return postAction({ action: "deleteTrial", id });
 }

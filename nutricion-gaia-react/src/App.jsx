@@ -5,14 +5,15 @@ import Week from "./Week";
 import NewFoods from "./NewFoods";
 import Reactions from "./Reactions";
 import Catalog from "./Catalog";
+import { Reveal } from "./motion";
 
 const POLL_MS = 20000;
 
 const TABS = [
-  { id: "semana", label: "Semana", emoji: "📅" },
-  { id: "nuevos", label: "Alimentos nuevos", emoji: "🧪" },
-  { id: "reacciones", label: "Reacciones", emoji: "⚠️" },
-  { id: "catalogo", label: "Catálogo", emoji: "📖" },
+  { id: "semana", label: "Semana" },
+  { id: "nuevos", label: "Alimentos nuevos" },
+  { id: "reacciones", label: "Reacciones" },
+  { id: "catalogo", label: "Catálogo" },
 ];
 
 function tabFromHash() {
@@ -78,8 +79,8 @@ export default function App() {
 
   if (!state) {
     return (
-      <main className="wrap">
-        <p>Cargando…</p>
+      <main className="wrap loading">
+        <p className="eyebrow">Cargando…</p>
         {error && <p className="error">{error}</p>}
       </main>
     );
@@ -92,43 +93,50 @@ export default function App() {
     <>
       <header className="top">
         <div className="top-inner">
-          <a className="back" href="/">
+          <a className="brand" href="#semana" onClick={() => goTo("semana")}>
+            <span className="brand-mark" aria-hidden="true">
+              🍓
+            </span>
+            <span className="brand-name">Nutrición de Gaia</span>
+          </a>
+          <nav className="tabs" aria-label="Secciones">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`tab${tab === t.id ? " active" : ""}`}
+                aria-current={tab === t.id ? "page" : undefined}
+                onClick={() => goTo(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          <a className="btn-secondary back" href="/">
             ← Familia
           </a>
-          <h1>🍓 Nutrición de Gaia</h1>
         </div>
-        <nav className="tabs">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`tab${tab === t.id ? " active" : ""}`}
-              onClick={() => goTo(t.id)}
-            >
-              <span aria-hidden="true">{t.emoji}</span> {t.label}
-            </button>
-          ))}
-        </nav>
       </header>
 
-      <main className="wrap">
+      <main className="wrap" key={tab}>
         {error && <p className="error">{error}</p>}
 
-        {trials.length > 0 && tab !== "nuevos" && (
-          <button type="button" className="trial-banner" onClick={() => goTo("nuevos")}>
+        {trials.length > 0 && tab !== "nuevos" && tab !== "semana" && (
+          <Reveal as="button" type="button" className="trial-banner" delay={0.5} onClick={() => goTo("nuevos")}>
+            <span className="eyebrow live">En prueba</span>
             {trials.map((t) => {
               const day = trialDay(t, today);
               return (
                 <span key={t.id}>
-                  🧪 Probando <strong>{foodInfo(t.food, t).name}</strong>{" "}
+                  <strong>{foodInfo(t.food, t).name}</strong>{" "}
                   {day <= TRIAL_DAYS ? `· día ${day} de ${TRIAL_DAYS}` : `desde el ${formatShort(t.start)} · ¿cómo le fue?`}
                 </span>
               );
             })}
-          </button>
+          </Reveal>
         )}
 
-        {tab === "semana" && <Week {...shared} />}
+        {tab === "semana" && <Week {...shared} goTo={goTo} />}
         {tab === "nuevos" && <NewFoods {...shared} onReaction={reportReaction} />}
         {tab === "reacciones" && (
           <Reactions {...shared} draft={reactionDraft} clearDraft={() => setReactionDraft(null)} />
