@@ -193,6 +193,12 @@ export default function App() {
   if (!state) {
     return (
       <main className="wrap">
+        <div className="top-row">
+          <a className="back" href="/" aria-label="Volver al inicio">
+            ‹
+          </a>
+          <h1>{WORKER_NAME}</h1>
+        </div>
         <p>Cargando...</p>
         {error && <p className="error">{error}</p>}
       </main>
@@ -203,7 +209,12 @@ export default function App() {
 
   return (
     <main className="wrap">
-      <h1>{WORKER_NAME}</h1>
+      <div className="top-row">
+        <a className="back" href="/" aria-label="Volver al inicio">
+          ‹
+        </a>
+        <h1>{WORKER_NAME}</h1>
+      </div>
 
       {error && <p className="error">{error}</p>}
 

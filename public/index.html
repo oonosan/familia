@@ -30,6 +30,33 @@
     display: grid;
     gap: 0.9rem;
   }
+  .tabs {
+    display: flex;
+    gap: 0.3rem;
+    padding: 0.3rem;
+    margin-bottom: 1.25rem;
+    background: #e9e3d6;
+    border-radius: 12px;
+  }
+  .tabs button {
+    flex: 1;
+    padding: 0.55rem 0.75rem;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #6b6353;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] {
+    background: white;
+    color: #2b2620;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  ul[hidden] { display: none; }
+  #panel-archivadas a.app-card { opacity: 0.85; }
   a.app-card {
     display: flex;
     align-items: center;
@@ -57,16 +84,11 @@
 <body>
   <main>
     <h1>🏠 Familia</h1>
-    <ul>
-      <li>
-        <a class="app-card" href="/cumple-gaia/">
-          <span class="emoji">🎉</span>
-          <span>
-            Cumple de Gaia
-            <small>Invitados, gastos y organización</small>
-          </span>
-        </a>
-      </li>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-activas" aria-controls="panel-activas" aria-selected="true">Secciones</button>
+      <button type="button" role="tab" id="tab-archivadas" aria-controls="panel-archivadas" aria-selected="false">Archivadas</button>
+    </nav>
+    <ul id="panel-activas" role="tabpanel" aria-labelledby="tab-activas">
       <li>
         <a class="app-card" href="/nutricion-gaia/">
           <span class="emoji">🍓</span>
@@ -104,6 +126,37 @@
         </a>
       </li>
     </ul>
+    <ul id="panel-archivadas" role="tabpanel" aria-labelledby="tab-archivadas" hidden>
+      <li>
+        <a class="app-card" href="/cumple-gaia/">
+          <span class="emoji">🎉</span>
+          <span>
+            Cumple de Gaia
+            <small>Invitados, gastos y organización</small>
+          </span>
+        </a>
+      </li>
+    </ul>
   </main>
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('[role="tab"]');
+      function select(id) {
+        tabs.forEach(function (t) {
+          var on = t.id === id;
+          t.setAttribute("aria-selected", on ? "true" : "false");
+          document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+        });
+        try { sessionStorage.setItem("familia-tab", id); } catch (e) {}
+      }
+      tabs.forEach(function (t) {
+        t.addEventListener("click", function () { select(t.id); });
+      });
+      try {
+        var saved = sessionStorage.getItem("familia-tab");
+        if (saved && document.getElementById(saved)) select(saved);
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>
