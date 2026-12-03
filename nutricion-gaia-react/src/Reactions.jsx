@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { addReaction, deleteReaction } from "./api";
-import { addDays, eatenAround, foodInfo, formatDate, formatShort, statusOf } from "./logic";
+import { addDays, eatenAround, foodInfo, formatDate, formatShort, knownFood, statusOf } from "./logic";
 import { FoodChip, FoodPicker, StatusBadge } from "./ui";
+import { PageIntro, Reveal } from "./motion";
 
 const SYMPTOMS = [
   "Ronchas / urticaria",
@@ -37,8 +38,8 @@ export default function Reactions({ state, run, busy, today, draft, clearDraft }
     return [...count.entries()]
       .filter(([, n]) => n > 1)
       .sort((a, b) => b[1] - a[1])
-      .map(([key, n]) => ({ ...foodInfo(key), n }));
-  }, [state.reactions]);
+      .map(([key, n]) => ({ ...knownFood(state, key), n }));
+  }, [state]);
 
   function openForm() {
     setForm({ date: today, symptoms: [], other: "", note: "", suspects: new Set(), extra: [] });
@@ -62,8 +63,12 @@ export default function Reactions({ state, run, busy, today, draft, clearDraft }
 
   return (
     <>
+      <PageIntro eyebrow="Reacciones" title="Registro de reacciones.">
+        Anotá qué síntomas tuvo: la app te muestra lo que comió ese día y los dos anteriores para marcar los sospechosos.
+      </PageIntro>
+
       <p className="urgent">
-        🚑 Si le cuesta respirar, se le hinchan los labios o la lengua, vomita mucho o está decaída: es una urgencia. Llamar al{" "}
+        Si le cuesta respirar, se le hinchan los labios o la lengua, vomita mucho o está decaída: es una urgencia. Llamar al{" "}
         <a href="tel:107">107</a> o ir a la guardia.
       </p>
 
@@ -76,18 +81,18 @@ export default function Reactions({ state, run, busy, today, draft, clearDraft }
       )}
 
       {repeated.length > 0 && (
-        <section className="card">
-          <h2>Se repiten en varias reacciones</h2>
+        <Reveal as="section" className="card">
+          <h2 className="serif">Se repiten en varias reacciones</h2>
           <div className="chip-wrap">
             {repeated.map((f) => (
               <FoodChip key={f.key} name={`${f.name} (${f.n})`} group={f.group} status={statusOf(state, f.key)} />
             ))}
           </div>
-        </section>
+        </Reveal>
       )}
 
-      <section className="card">
-        <h2>Historial de reacciones</h2>
+      <Reveal as="section" className="card">
+        <h2 className="serif">Historial de reacciones</h2>
         {reactions.length === 0 ? (
           <p className="muted">Todavía no hay reacciones registradas. Pueden cargar la de la semana pasada con la fecha en que pasó.</p>
         ) : (
@@ -105,7 +110,7 @@ export default function Reactions({ state, run, busy, today, draft, clearDraft }
                   <div className="chip-wrap">
                     <span className="muted small">Sospechosos:</span>
                     {r.suspects.map((k) => {
-                      const info = foodInfo(k);
+                      const info = knownFood(state, k);
                       return <FoodChip key={k} name={info.name} group={info.group} status={statusOf(state, k)} />;
                     })}
                   </div>
@@ -115,7 +120,7 @@ export default function Reactions({ state, run, busy, today, draft, clearDraft }
             ))}
           </ul>
         )}
-      </section>
+      </Reveal>
     </>
   );
 }
@@ -148,7 +153,7 @@ function ReactionForm({ state, form, setForm, busy, onSubmit, onCancel }) {
 
   return (
     <form className="card form" onSubmit={onSubmit}>
-      <h2>Registrar reacción</h2>
+      <h2 className="serif">Registrar reacción</h2>
       <label className="field">
         Fecha
         <input type="date" required value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />

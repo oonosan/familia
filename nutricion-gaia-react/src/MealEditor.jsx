@@ -124,7 +124,7 @@ function PendingDecision({ state, date, food, busy, onDecide, onCancel }) {
     return (
       <div className="decision warn">
         <p>
-          ⚠️ <strong>{info.name}</strong> está marcado como que <strong>le dio reacción</strong>. ¿Lo agregás igual?
+          <strong>{info.name}</strong> está marcado como que <strong>le dio reacción</strong>. ¿Lo agregás igual?
         </p>
         <div className="form-actions">
           <button type="button" className="btn danger" disabled={busy} onClick={() => onDecide("plain")}>
@@ -157,10 +157,10 @@ function PendingDecision({ state, date, food, busy, onDecide, onCancel }) {
       )}
       <div className="decision-actions">
         <button type="button" className="btn primary" disabled={busy} onClick={() => onDecide("trial")}>
-          🧪 Empezar prueba de {TRIAL_DAYS} días (hasta el {formatShort(addDays(date, TRIAL_DAYS - 1))})
+          Empezar prueba de {TRIAL_DAYS} días (hasta el {formatShort(addDays(date, TRIAL_DAYS - 1))})
         </button>
         <button type="button" className="btn-secondary" disabled={busy} onClick={() => onDecide("safe")}>
-          ✅ Ya lo come: marcar como introducido
+          Ya lo come: marcar como introducido
         </button>
         <button type="button" className="btn-secondary" disabled={busy} onClick={() => onDecide("plain")}>
           Agregar sin marcar

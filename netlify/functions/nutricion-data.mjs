@@ -107,6 +107,13 @@ export default async (req) => {
       state.status[trial.food] = body.result === "tolerado" ? "seguro" : "reaccion";
       break;
     }
+    case "editTrial": {
+      const trial = state.trials.find((t) => t.id === body.id);
+      if (!trial) return notFound();
+      if (trial.result || !isValidDate(body.date)) return bad("Datos inválidos");
+      trial.start = body.date;
+      break;
+    }
     case "deleteTrial": {
       if (!state.trials.some((t) => t.id === body.id)) return notFound();
       state.trials = state.trials.filter((t) => t.id !== body.id);

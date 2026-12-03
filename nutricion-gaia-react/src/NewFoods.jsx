@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { deleteTrial, endTrial, setStatus, startTrial } from "./api";
+import { deleteTrial, editTrial, endTrial, setStatus, startTrial } from "./api";
 import { ALLERGENS, GROUPS } from "./foods";
 import {
   TRIAL_DAYS,
@@ -8,6 +8,7 @@ import {
   analyzeDays,
   foodInfo,
   formatDate,
+  knownFood,
   formatShort,
   nextNewFoodDate,
   suggestNewFoods,
@@ -15,10 +16,13 @@ import {
   weekDays,
 } from "./logic";
 import { FoodChip, FoodPicker, Modal } from "./ui";
+import { PageIntro, Reveal } from "./motion";
 
 export default function NewFoods({ state, run, busy, today, onReaction }) {
   const [picking, setPicking] = useState(false);
   const [startDate, setStartDate] = useState(today);
+  // Prueba que se está editando: { trial, date, adding }
+  const [editing, setEditing] = useState(null);
 
   const trials = activeTrials(state);
   const waitUntil = nextNewFoodDate(state, today);
@@ -39,10 +43,7 @@ export default function NewFoods({ state, run, busy, today, onReaction }) {
 
   const known = useMemo(() => {
     const keys = new Set([...Object.keys(state.status), ...state.trials.map((t) => t.food)]);
-    return [...keys].map((k) => {
-      const trial = state.trials.find((t) => t.food === k);
-      return { ...foodInfo(k, trial || {}), status: state.status[k] };
-    });
+    return [...keys].map((k) => ({ ...knownFood(state, k), status: state.status[k] }));
   }, [state]);
 
   const safe = known.filter((f) => f.status === "seguro");
@@ -79,6 +80,24 @@ Ojo: todavía hay otro alimento en prueba (lo ideal es esperar hasta el ${format
     run(() => deleteTrial(trial.id));
   }
 
+  function openEdit(trial) {
+    setEditing({ trial, date: trial.start, adding: false });
+  }
+
+  async function saveEdit() {
+    const { trial, date } = editing;
+    const ok = date === trial.start || (await run(() => editTrial(trial.id, date)));
+    if (ok) setEditing(null);
+  }
+
+  // Otro alimento que empezó el mismo día que esta prueba.
+  async function addCompanion(food) {
+    const { trial, date } = editing;
+    if (date !== trial.start && !(await run(() => editTrial(trial.id, date)))) return;
+    const ok = await run(() => startTrial(food, date));
+    if (ok) setEditing(null);
+  }
+
   function unmark(food) {
     if (!window.confirm(`¿Sacar ${food.name} de la lista de introducidos?`)) return;
     run(() => setStatus(food.key, null));
@@ -86,16 +105,17 @@ Ojo: todavía hay otro alimento en prueba (lo ideal es esperar hasta el ${format
 
   return (
     <>
-      <section className="card intro-card">
-        <h2>Un alimento nuevo cada {TRIAL_DAYS} días</h2>
-        <p className="muted">
-          Se ofrece el alimento nuevo durante {TRIAL_DAYS} días seguidos, junto con cosas que ya come, y se observa si
-          aparece alguna reacción (ronchas, enrojecimiento, hinchazón, vómitos, diarrea, mocos o tos). Si no pasa nada, queda
-          introducido y se puede sumar el siguiente.
-        </p>
+      <PageIntro eyebrow="Introducción de alimentos" title="Un alimento nuevo cada tres días.">
+        Se ofrece el alimento nuevo durante {TRIAL_DAYS} días seguidos, junto con cosas que ya come, y se observa si
+        aparece alguna reacción (ronchas, enrojecimiento, hinchazón, vómitos, diarrea, mocos o tos). Si no pasa nada, queda
+        introducido y se puede sumar el siguiente.
+      </PageIntro>
+
+      <Reveal as="section" className="card intro-card">
+        <p className="eyebrow">Pruebas en curso</p>
 
         {trials.length === 0 ? (
-          <p className="ready">✅ No hay ningún alimento en prueba: se puede empezar uno nuevo hoy.</p>
+          <p className="ready"><span className="pill pill-ok">Libre</span> No hay ningún alimento en prueba: se puede empezar uno nuevo hoy.</p>
         ) : (
           trials.map((t) => {
             const info = foodInfo(t.food, t);
@@ -104,7 +124,7 @@ Ojo: todavía hay otro alimento en prueba (lo ideal es esperar hasta el ${format
             return (
               <div key={t.id} className="trial">
                 <div className="trial-head">
-                  <span className="trial-name">🧪 {info.name}</span>
+                  <span className="trial-name">{info.name}</span>
                   {info.allergen && <span className="badge badge-allergen">Alérgeno: {ALLERGENS[info.allergen]}</span>}
                 </div>
                 <div className="trial-days">
@@ -124,10 +144,13 @@ Ojo: todavía hay otro alimento en prueba (lo ideal es esperar hasta el ${format
                 </p>
                 <div className="form-actions wrap-actions">
                   <button type="button" className="btn primary" disabled={busy} onClick={() => finish(t, "tolerado")}>
-                    ✅ Sin reacción
+                    Sin reacción
                   </button>
                   <button type="button" className="btn danger" disabled={busy} onClick={() => finish(t, "reaccion")}>
-                    ⚠️ Tuvo reacción
+                    Tuvo reacción
+                  </button>
+                  <button type="button" className="btn-link" disabled={busy} onClick={() => openEdit(t)}>
+                    Editar
                   </button>
                   <button type="button" className="btn-link" disabled={busy} onClick={() => remove(t)}>
                     Eliminar prueba
@@ -145,13 +168,13 @@ Ojo: todavía hay otro alimento en prueba (lo ideal es esperar hasta el ${format
         )}
 
         <button type="button" className="btn primary full" onClick={() => setPicking(true)}>
-          + Empezar a probar un alimento
+          Empezar a probar un alimento
         </button>
-      </section>
+      </Reveal>
 
       {suggestions.length > 0 && (
-        <section className="card">
-          <h2>Ideas para sumar variedad</h2>
+        <Reveal as="section" className="card">
+          <h2 className="serif">Ideas para sumar variedad</h2>
           <p className="muted small">
             Según lo que faltó en los últimos 7 días. Primero los que no son alérgenos frecuentes; los marcados con ⚑ conviene
             hablarlos con la nutricionista. Tocá uno para empezar a probarlo.
@@ -163,18 +186,21 @@ Ojo: todavía hay otro alimento en prueba (lo ideal es esperar hasta el ${format
               </FoodChip>
             ))}
           </div>
-        </section>
+        </Reveal>
       )}
 
-      <section className="card">
-        <h2>Ya introducidos ({safe.length})</h2>
+      <Reveal as="section" className="card">
+        <h2 className="serif">Ya introducidos ({safe.length})</h2>
         {GROUPS.map((g) => {
           const foods = safe.filter((f) => f.group === g.id);
           if (foods.length === 0) return null;
           return (
             <div key={g.id} className="group-line">
               <span className="group-line-name">
-                {g.emoji} {g.name}
+                <span className="icon-tile sm" style={{ "--g": g.color }} aria-hidden="true">
+                  {g.emoji}
+                </span>
+                {g.name}
               </span>
               <div className="chip-wrap">
                 {foods.map((f) => (
@@ -195,28 +221,32 @@ Ojo: todavía hay otro alimento en prueba (lo ideal es esperar hasta el ${format
               {safe
                 .filter((f) => !f.group)
                 .map((f) => (
-                  <FoodChip key={f.key} name={f.name} status="seguro" />
+                  <FoodChip key={f.key} name={f.name} status="seguro">
+                    <button type="button" className="chip-x" aria-label={`Sacar ${f.name}`} onClick={() => unmark(f)}>
+                      ×
+                    </button>
+                  </FoodChip>
                 ))}
             </div>
           </div>
         )}
         <p className="muted small">Para sumar algo que ya come (ej. la leche de fórmula), buscalo en el Catálogo.</p>
-      </section>
+      </Reveal>
 
       {reacted.length > 0 && (
-        <section className="card">
-          <h2>Le dieron reacción</h2>
+        <Reveal as="section" className="card">
+          <h2 className="serif">Le dieron reacción</h2>
           <div className="chip-wrap">
             {reacted.map((f) => (
               <FoodChip key={f.key} name={f.name} group={f.group} status="reaccion" />
             ))}
           </div>
-        </section>
+        </Reveal>
       )}
 
       {history.length > 0 && (
-        <section className="card">
-          <h2>Historial de pruebas</h2>
+        <Reveal as="section" className="card">
+          <h2 className="serif">Historial de pruebas</h2>
           <div className="table-scroll">
             <table className="simple">
               <thead>
@@ -248,7 +278,7 @@ Ojo: todavía hay otro alimento en prueba (lo ideal es esperar hasta el ${format
               </tbody>
             </table>
           </div>
-        </section>
+        </Reveal>
       )}
 
       {picking && (
@@ -264,6 +294,40 @@ Ojo: todavía hay otro alimento en prueba (lo ideal es esperar hasta el ${format
             </p>
           )}
           <FoodPicker state={state} onPick={begin} onlyNew />
+        </Modal>
+      )}
+
+      {editing && (
+        <Modal title={`Editar prueba de ${foodInfo(editing.trial.food, editing.trial).name}`} onClose={() => setEditing(null)}>
+          <label className="field">
+            Primer día
+            <input
+              type="date"
+              max={today}
+              value={editing.date}
+              onChange={(e) => setEditing((ed) => ({ ...ed, date: e.target.value || ed.trial.start }))}
+            />
+          </label>
+          <p className="muted small">
+            Los {TRIAL_DAYS} días se cuentan desde esta fecha: si todo va bien, queda introducido el{" "}
+            {formatShort(addDays(editing.date, TRIAL_DAYS))}.
+          </p>
+          <div className="form-actions wrap-actions">
+            <button type="button" className="btn primary" disabled={busy} onClick={saveEdit}>
+              Guardar
+            </button>
+            {!editing.adding && (
+              <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditing((ed) => ({ ...ed, adding: true }))}>
+                Empezó junto con otro alimento
+              </button>
+            )}
+          </div>
+          {editing.adding && (
+            <div className="picker-section">
+              <h3 className="eyebrow">¿Qué otro alimento empezó el {formatShort(editing.date)}?</h3>
+              <FoodPicker state={state} onPick={addCompanion} onlyNew />
+            </div>
+          )}
         </Modal>
       )}
     </>

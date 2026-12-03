@@ -3,6 +3,7 @@ import { setStatus, startTrial } from "./api";
 import { ALLERGENS, EFFECTS, FOODS, GROUPS, NUTRIENTS, NUTRIENT_BY_ID } from "./foods";
 import { nextNewFoodDate, formatShort, statusOf } from "./logic";
 import { StatusBadge, normalize } from "./ui";
+import { PageIntro, Reveal } from "./motion";
 
 const STATUS_FILTERS = [
   { id: "", name: "Todos" },
@@ -20,6 +21,17 @@ export default function Catalog({ state, run, busy, today }) {
   const [nutrient, setNutrient] = useState("");
   const [flags, setFlags] = useState({ allergen: false, histamina: false, hideAllergens: false });
   const [open, setOpen] = useState(null);
+  // Grupos plegados (se pliegan tocando el título).
+  const [collapsed, setCollapsed] = useState(() => new Set());
+
+  function toggleGroup(id) {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   const q = normalize(query.trim());
   const foods = FOODS.map((f) => ({ ...f, status: statusOf(state, f.id) })).filter((f) => {
@@ -59,7 +71,11 @@ export default function Catalog({ state, run, busy, today }) {
 
   return (
     <>
-      <section className="card filters">
+      <PageIntro eyebrow="Catálogo" title="Alimentos de la mesa argentina.">
+        Por grupo, con sus nutrientes, si es astringente o laxante y si es un alérgeno frecuente. Tocá uno para marcarlo.
+      </PageIntro>
+
+      <Reveal as="section" className="card filters" delay={0.2}>
         <input
           type="search"
           className="picker-search"
@@ -150,22 +166,32 @@ export default function Catalog({ state, run, busy, today }) {
             </>
           )}
         </p>
-      </section>
+      </Reveal>
 
       {GROUPS.map((g) => {
         const list = foods.filter((f) => f.group === g.id);
         if (list.length === 0) return null;
+        const isOpen = !collapsed.has(g.id);
         return (
-          <section key={g.id} className="catalog-group" style={{ "--g": g.color }}>
-            <h2>
-              {g.emoji} {g.name}
+          <Reveal as="section" key={g.id} className={`catalog-group${isOpen ? "" : " collapsed"}`} style={{ "--g": g.color }}>
+            <h2 className="serif">
+              <button type="button" className="group-toggle" aria-expanded={isOpen} onClick={() => toggleGroup(g.id)}>
+                <span className="icon-tile" style={{ "--g": g.color }} aria-hidden="true">
+                  {g.emoji}
+                </span>
+                {g.name}
+                <span className="group-count">{list.length}</span>
+                <span className="chevron" aria-hidden="true" />
+              </button>
             </h2>
-            <ul className="food-list">
-              {list.map((f) => (
-                <FoodRow key={f.id} food={f} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)} busy={busy} onAct={(a) => act(f, a)} />
-              ))}
-            </ul>
-          </section>
+            {isOpen && (
+              <ul className="food-list">
+                {list.map((f) => (
+                  <FoodRow key={f.id} food={f} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)} busy={busy} onAct={(a) => act(f, a)} />
+                ))}
+              </ul>
+            )}
+          </Reveal>
         );
       })}
 
@@ -221,17 +247,17 @@ function FoodRow({ food, open, onToggle, busy, onAct }) {
         <div className="food-actions">
           {food.status !== "seguro" && food.status !== "prueba" && (
             <button type="button" className="btn-small" disabled={busy} onClick={() => onAct("seguro")}>
-              ✅ Ya lo come
+              Ya lo come
             </button>
           )}
           {!food.status && (
             <button type="button" className="btn-small" disabled={busy} onClick={() => onAct("trial")}>
-              🧪 Empezar prueba hoy
+              Empezar prueba hoy
             </button>
           )}
           {food.status !== "reaccion" && food.status !== "prueba" && (
             <button type="button" className="btn-small" disabled={busy} onClick={() => onAct("reaccion")}>
-              ⚠️ Le dio reacción
+              Le dio reacción
             </button>
           )}
           {(food.status === "seguro" || food.status === "reaccion") && (

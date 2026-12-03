@@ -96,6 +96,34 @@ export function foodInfo(key, fallback = {}) {
   return { key, name: fallback.name || key.replace(/^x:/, ""), group: fallback.group || null, nutrients: [], custom: true };
 }
 
+// Alimentos cargados a mano, con el nombre y grupo con que se registraron
+// (manda el último registro que los trae).
+export function customFoods(state) {
+  const map = new Map();
+  for (const src of [...state.trials, ...state.items]) {
+    if (!src.food.startsWith("x:")) continue;
+    const prev = map.get(src.food);
+    map.set(src.food, {
+      ...foodInfo(src.food),
+      name: src.name || prev?.name || src.food.slice(2),
+      group: src.group || prev?.group || null,
+    });
+  }
+  return map;
+}
+
+// Como foodInfo, pero para los cargados a mano busca su nombre y grupo en los registros.
+export function knownFood(state, key) {
+  if (FOOD_BY_ID[key]) return foodInfo(key);
+  return customFoods(state).get(key) || foodInfo(key);
+}
+
+// Primera letra en mayúscula (para lo que se carga a mano).
+export function capitalize(s) {
+  const t = s.trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 export function activeTrials(state) {
   return state.trials.filter((t) => !t.result).sort((a, b) => a.start.localeCompare(b.start));
 }
