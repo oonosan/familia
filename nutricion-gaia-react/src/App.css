@@ -659,6 +659,7 @@ h3 {
 
 .field input,
 .field textarea,
+.field select,
 .note-row input,
 .filter-row select,
 .custom-add select,
@@ -678,6 +679,7 @@ h3 {
 
 .field input:focus,
 .field textarea:focus,
+.field select:focus,
 .note-row input:focus,
 .filter-row select:focus,
 .custom-add select:focus,
@@ -1456,6 +1458,64 @@ button.food-chip:hover {
 .picker-section h3.eyebrow {
   margin: 0 0 0.5rem;
   font-size: 0.66rem;
+}
+
+.picker-fold > summary.eyebrow {
+  margin: 0;
+  font-size: 0.66rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.picker-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.picker-fold > summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1em;
+  transition: transform 0.15s;
+}
+
+.picker-fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.picker-fold[open] > summary {
+  margin-bottom: 0.5rem;
+}
+
+.picker-fold > summary:hover {
+  color: var(--ink, inherit);
+}
+
+.badge-own {
+  margin-left: 0.45rem;
+  vertical-align: 1px;
+  background: var(--line, #eee);
+  color: var(--muted);
+}
+
+.food-form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.food-form .field select {
+  font-family: var(--sans);
+}
+
+.food-form .check-line {
+  align-self: end;
+  margin: 0;
+  padding-bottom: 0.7rem;
+  white-space: nowrap;
+}
+
+.food-form .check-line input {
+  width: auto;
 }
 
 .custom-add {

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { setStatus, startTrial } from "./api";
+import { saveFood, setStatus, startTrial } from "./api";
 import { ALLERGENS, EFFECTS, FOODS, GROUPS, NUTRIENTS, NUTRIENT_BY_ID } from "./foods";
-import { nextNewFoodDate, formatShort, statusOf } from "./logic";
-import { StatusBadge, normalize } from "./ui";
+import { capitalize, customFoods, nextNewFoodDate, formatShort, statusOf } from "./logic";
+import { Modal, StatusBadge, normalize } from "./ui";
 import { PageIntro, Reveal } from "./motion";
 
 const STATUS_FILTERS = [
@@ -13,6 +13,10 @@ const STATUS_FILTERS = [
   { id: "reaccion", name: "Dieron reacción" },
 ];
 
+// Los alimentos propios sin grupo van a una sección aparte.
+const OTHER_GROUP = { id: "otros", name: "Otros", emoji: "🍽️", color: "#9a9184" };
+const SECTIONS = [...GROUPS, OTHER_GROUP];
+
 export default function Catalog({ state, run, busy, today }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
@@ -21,6 +25,8 @@ export default function Catalog({ state, run, busy, today }) {
   const [nutrient, setNutrient] = useState("");
   const [flags, setFlags] = useState({ allergen: false, histamina: false, hideAllergens: false });
   const [open, setOpen] = useState(null);
+  // Ficha de alimento propio que se está editando: { key, food } (key null = nuevo).
+  const [editing, setEditing] = useState(null);
   // Grupos plegados (se pliegan tocando el título).
   const [collapsed, setCollapsed] = useState(() => new Set());
 
@@ -34,7 +40,8 @@ export default function Catalog({ state, run, busy, today }) {
   }
 
   const q = normalize(query.trim());
-  const foods = FOODS.map((f) => ({ ...f, status: statusOf(state, f.id) })).filter((f) => {
+  const all = [...FOODS.map((f) => ({ ...f, key: f.id })), ...customFoods(state).values()];
+  const foods = all.map((f) => ({ ...f, status: statusOf(state, f.key) })).filter((f) => {
     if (q && !normalize(f.name).includes(q)) return false;
     if (group && f.group !== group) return false;
     if (status === "nuevo" && f.status) return false;
@@ -59,7 +66,11 @@ export default function Catalog({ state, run, busy, today }) {
   }
 
   async function act(food, action) {
-    const key = food.id;
+    if (action === "edit") {
+      setEditing({ key: food.key, food });
+      return;
+    }
+    const key = food.key;
     if (action === "trial") {
       const wait = nextNewFoodDate(state, today);
       if (wait && !window.confirm(`Todavía hay un alimento en prueba (lo ideal es esperar hasta el ${formatShort(wait)}). ¿Empezar igual?`)) return;
@@ -165,11 +176,15 @@ export default function Catalog({ state, run, busy, today }) {
               </button>
             </>
           )}
+          {" · "}
+          <button type="button" className="btn-link small" onClick={() => setEditing({ key: null, food: { name: capitalize(query) } })}>
+            + Agregar alimento propio
+          </button>
         </p>
       </Reveal>
 
-      {GROUPS.map((g) => {
-        const list = foods.filter((f) => f.group === g.id);
+      {SECTIONS.map((g) => {
+        const list = foods.filter((f) => (f.group || OTHER_GROUP.id) === g.id);
         if (list.length === 0) return null;
         const isOpen = !collapsed.has(g.id);
         return (
@@ -187,13 +202,26 @@ export default function Catalog({ state, run, busy, today }) {
             {isOpen && (
               <ul className="food-list">
                 {list.map((f) => (
-                  <FoodRow key={f.id} food={f} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)} busy={busy} onAct={(a) => act(f, a)} />
+                  <FoodRow key={f.key} food={f} open={open === f.key} onToggle={() => setOpen(open === f.key ? null : f.key)} busy={busy} onAct={(a) => act(f, a)} />
                 ))}
               </ul>
             )}
           </Reveal>
         );
       })}
+
+      {editing && (
+        <Modal title={editing.key ? `Editar ${editing.food.name}` : "Nuevo alimento propio"} onClose={() => setEditing(null)}>
+          <FoodForm
+            food={editing.food}
+            busy={busy}
+            onCancel={() => setEditing(null)}
+            onSave={async (food) => {
+              if (await run(() => saveFood(editing.key, food))) setEditing(null);
+            }}
+          />
+        </Modal>
+      )}
 
       <details className="card glossary">
         <summary>¿Para qué sirve cada nutriente?</summary>
@@ -225,10 +253,14 @@ function FoodRow({ food, open, onToggle, busy, onAct }) {
   return (
     <li className={`food-row${open ? " open" : ""}`}>
       <button type="button" className="food-row-main" onClick={onToggle} aria-expanded={open}>
-        <span className="food-row-name">{food.name}</span>
+        <span className="food-row-name">
+          {food.name}
+          {food.custom && <span className="badge badge-own">Propio</span>}
+        </span>
         <StatusBadge status={food.status} />
       </button>
       <div className="food-row-tags">
+        {food.custom && !food.hasDef && <span className="muted small">Sin ficha: tocalo y «Editar ficha» para cargar sus nutrientes.</span>}
         {food.effect !== "neutro" && (
           <span className={`badge effect-${food.effect}`} title={EFFECTS[food.effect].info}>
             {EFFECTS[food.effect].name}
@@ -266,8 +298,126 @@ function FoodRow({ food, open, onToggle, busy, onAct }) {
             </button>
           )}
           {food.status === "prueba" && <span className="muted small">En prueba: se cierra desde «Alimentos nuevos».</span>}
+          {food.custom && (
+            <button type="button" className="btn-small" disabled={busy} onClick={() => onAct("edit")}>
+              Editar ficha
+            </button>
+          )}
         </div>
       )}
     </li>
+  );
+}
+
+// Ficha de un alimento propio: lo mismo que trae cada alimento del catálogo.
+function FoodForm({ food, busy, onSave, onCancel }) {
+  const [form, setForm] = useState(() => ({
+    name: food.name || "",
+    group: food.group || "",
+    nutrients: food.nutrients || [],
+    effect: food.effect || "neutro",
+    allergen: food.allergen || "",
+    histamina: !!food.histamina,
+    note: food.note || "",
+  }));
+  const [error, setError] = useState(null);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  function toggleNutrient(id) {
+    setForm((f) => ({ ...f, nutrients: f.nutrients.includes(id) ? f.nutrients.filter((n) => n !== id) : [...f.nutrients, id] }));
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!form.name.trim()) return setError("Ponele un nombre.");
+    setError(null);
+    await onSave({ ...form, name: capitalize(form.name), group: form.group || null, allergen: form.allergen || null });
+  }
+
+  return (
+    <form className="form food-form" onSubmit={submit}>
+      <label className="field">
+        Nombre
+        <input type="text" required maxLength={80} value={form.name} onChange={set("name")} autoFocus />
+      </label>
+      {food.key && (
+        <p className="muted small">Si le cambiás el nombre, se actualiza en todas las comidas, pruebas y reacciones donde aparece.</p>
+      )}
+
+      <div className="field-row">
+        <label className="field">
+          Grupo
+          <select value={form.group} onChange={set("group")}>
+            <option value="">Sin grupo (preparación, otro)</option>
+            {GROUPS.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.emoji} {g.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Efecto
+          <select value={form.effect} onChange={set("effect")}>
+            {Object.entries(EFFECTS).map(([id, e]) => (
+              <option key={id} value={id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="field">
+        Nutrientes
+        <div className="chip-wrap">
+          {NUTRIENTS.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              title={n.info}
+              className={`toggle-chip${form.nutrients.includes(n.id) ? " on" : ""}`}
+              onClick={() => toggleNutrient(n.id)}
+            >
+              {n.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="field-row">
+        <label className="field">
+          Alérgeno frecuente
+          <select value={form.allergen} onChange={set("allergen")}>
+            <option value="">No</option>
+            {Object.entries(ALLERGENS).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="check-line">
+          <input type="checkbox" checked={form.histamina} onChange={(e) => setForm((f) => ({ ...f, histamina: e.target.checked }))} />
+          Puede liberar histamina
+        </label>
+      </div>
+
+      <label className="field">
+        Descripción
+        <textarea rows={3} maxLength={300} placeholder="Ej. Remojar y cocinar bien; pueden dar gases." value={form.note} onChange={set("note")} />
+      </label>
+
+      {error && <p className="form-error">{error}</p>}
+
+      <div className="form-actions">
+        <button type="submit" className="btn" disabled={busy}>
+          {busy ? "Guardando…" : "Guardar"}
+        </button>
+        <button type="button" className="btn-secondary" onClick={onCancel}>
+          Cancelar
+        </button>
+      </div>
+    </form>
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchState } from "./api";
-import { TRIAL_DAYS, activeTrials, foodInfo, formatShort, todayISO, trialDay } from "./logic";
+import { TRIAL_DAYS, activeTrials, foodInfo, formatShort, registerFoodDefs, todayISO, trialDay } from "./logic";
 import Week from "./Week";
 import NewFoods from "./NewFoods";
 import Reactions from "./Reactions";
@@ -30,6 +30,8 @@ export default function App() {
   const [tab, setTab] = useState(tabFromHash);
   const [reactionDraft, setReactionDraft] = useState(null);
   const today = todayISO();
+  // Las fichas de alimentos propios tienen que estar antes de que rendericen las pestañas.
+  registerFoodDefs(state?.foods);
 
   const load = useCallback(async () => {
     try {

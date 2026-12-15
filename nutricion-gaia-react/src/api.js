@@ -50,6 +50,11 @@ export function deleteTrial(id) {
   return postAction({ action: "deleteTrial", id });
 }
 
+// key: la del alimento propio que se edita (null para uno nuevo).
+export function saveFood(key, food) {
+  return postAction({ action: "saveFood", key, food });
+}
+
 export function addReaction(date, symptoms, suspects, note) {
   return postAction({ action: "addReaction", date, symptoms, suspects, note });
 }

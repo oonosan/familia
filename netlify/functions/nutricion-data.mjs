@@ -7,7 +7,9 @@
 // y se sirven con GET ?foto=<id>.
 //
 // Los alimentos se identifican por "key": el id del catálogo del front
-// (ej. "pollo") o "x:<nombre>" para los que se cargan a mano.
+// (ej. "pollo") o "x:<nombre>" para los que se cargan a mano. De estos
+// últimos, state.foods guarda la ficha (nombre, grupo, nutrientes, efecto…)
+// que se completa desde el catálogo.
 import { getStore } from "@netlify/blobs";
 import { randomUUID } from "node:crypto";
 
@@ -18,6 +20,15 @@ const RESULTS = new Set(["tolerado", "reaccion"]);
 const LIKED = new Set(["si", "masomenos", "no"]);
 const PHOTO_STORE = "nutricion-gaia-fotos";
 const MAX_PHOTO_BYTES = 1_500_000;
+
+// Lo mismo que usa el front (src/foods.js) para la ficha de un alimento propio.
+const GROUP_IDS = new Set(["verduras", "frutas", "cereales", "legumbres", "lacteos", "carnes", "grasas"]);
+const NUTRIENT_IDS = new Set([
+  "proteinas", "hierro", "zinc", "calcio", "vitA", "vitC", "vitD", "vitE", "vitK",
+  "vitB", "vitB12", "folatos", "omega3", "fibra", "potasio", "magnesio", "yodo",
+]);
+const EFFECT_IDS = new Set(["neutro", "astringente", "laxante"]);
+const ALLERGEN_IDS = new Set(["leche", "huevo", "gluten", "mani", "frutos_secos", "soja", "pescado", "mariscos", "sesamo"]);
 
 // Lo que comió sin problemas después de la reacción alérgica de la semana
 // del 28/09/2026: punto de partida de los alimentos ya introducidos.
@@ -195,6 +206,24 @@ export default async (req) => {
       state.recipes = state.recipes.filter((r) => r.id !== body.id);
       break;
     }
+    case "saveFood": {
+      // Crea o edita la ficha de un alimento propio. Si cambia el nombre,
+      // cambia su key y se actualiza en todos los registros.
+      const food = cleanFood(body.food);
+      if (!food || (body.key != null && !isCustomKey(body.key))) return bad("Datos inválidos");
+      const newKey = customKey(food.name);
+      const oldKey = body.key || newKey;
+      if (newKey !== oldKey) {
+        if (isUsed(state, newKey)) return bad(`Ya hay un alimento llamado «${food.name}»`);
+        renameFood(state, oldKey, newKey);
+      }
+      state.foods[newKey] = food;
+      for (const i of state.items) {
+        if (i.food === newKey) Object.assign(i, { name: food.name, group: food.group });
+      }
+      for (const t of state.trials) if (t.food === newKey) t.name = food.name;
+      break;
+    }
     default:
       return bad("Acción desconocida");
   }
@@ -211,6 +240,7 @@ function emptyState() {
     trials: [],
     reactions: [],
     recipes: initialRecipes(),
+    foods: {},
   };
 }
 
@@ -574,6 +604,7 @@ function initialRecipes() {
 // Estados guardados antes de que existieran las recetas.
 function withDefaults(state) {
   if (!Array.isArray(state.recipes)) state.recipes = initialRecipes();
+  if (!state.foods || typeof state.foods !== "object") state.foods = {};
   return state;
 }
 
@@ -610,6 +641,50 @@ function cleanRecipe(r) {
   const liked = r.liked == null ? null : LIKED.has(r.liked) ? r.liked : undefined;
   if (liked === undefined) return null;
   return { name: r.name.trim(), types: [...new Set(types)], ingredients, ...fields, liked };
+}
+
+function customKey(name) {
+  return `x:${name.trim().toLowerCase()}`;
+}
+
+function isCustomKey(s) {
+  return isFoodKey(s) && s.startsWith("x:");
+}
+
+// Valida y normaliza la ficha de un alimento propio. null si algo no cierra.
+function cleanFood(f) {
+  if (!f || typeof f !== "object" || !isText(f.name, 80)) return null;
+  const nutrients = textList(f.nutrients ?? [], 20, 20);
+  const note = optText(f.note, 300);
+  const group = f.group || null;
+  const effect = f.effect || "neutro";
+  const allergen = f.allergen || null;
+  if (!nutrients || note === null) return null;
+  if (group && !GROUP_IDS.has(group)) return null;
+  if (!EFFECT_IDS.has(effect) || (allergen && !ALLERGEN_IDS.has(allergen))) return null;
+  if (!nutrients.every((n) => NUTRIENT_IDS.has(n))) return null;
+  return { name: f.name.trim(), group, nutrients: [...new Set(nutrients)], effect, allergen, histamina: f.histamina === true, note };
+}
+
+function isUsed(state, key) {
+  return (
+    key in state.foods ||
+    key in state.status ||
+    state.items.some((i) => i.food === key) ||
+    state.trials.some((t) => t.food === key) ||
+    state.reactions.some((r) => r.suspects.includes(key))
+  );
+}
+
+function renameFood(state, from, to) {
+  for (const i of state.items) if (i.food === from) i.food = to;
+  for (const t of state.trials) if (t.food === from) t.food = to;
+  for (const r of state.reactions) r.suspects = r.suspects.map((k) => (k === from ? to : k));
+  if (from in state.status) {
+    state.status[to] = state.status[from];
+    delete state.status[from];
+  }
+  delete state.foods[from];
 }
 
 function decodePhoto(dataUrl) {
