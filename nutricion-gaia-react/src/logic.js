@@ -88,26 +88,44 @@ export function customKey(name) {
   return `x:${name.trim().toLowerCase()}`;
 }
 
+// Fichas de los alimentos cargados a mano (state.foods). App las registra
+// cada vez que llega el estado, así foodInfo las encuentra sin recibirlo.
+let customDefs = {};
+export function registerFoodDefs(defs) {
+  customDefs = defs || {};
+}
+
 // Datos de un alimento por su key: los del catálogo traen todo; los cargados
-// a mano solo nombre y (opcionalmente) grupo.
+// a mano, lo que tenga su ficha o, si no tiene, el nombre y grupo del registro.
 export function foodInfo(key, fallback = {}) {
   const f = FOOD_BY_ID[key];
   if (f) return { ...f, key };
-  return { key, name: fallback.name || key.replace(/^x:/, ""), group: fallback.group || null, nutrients: [], custom: true };
+  const def = customDefs[key] || {};
+  return {
+    key,
+    name: def.name || fallback.name || key.replace(/^x:/, ""),
+    group: def.group || fallback.group || null,
+    nutrients: def.nutrients || [],
+    effect: def.effect || "neutro",
+    allergen: def.allergen || null,
+    histamina: !!def.histamina,
+    note: def.note || "",
+    custom: true,
+    hasDef: !!customDefs[key],
+  };
 }
 
-// Alimentos cargados a mano, con el nombre y grupo con que se registraron
-// (manda el último registro que los trae).
+// Alimentos cargados a mano: los que tienen ficha y los que aparecen en los
+// registros (manda la ficha; si no, el último registro con nombre o grupo).
 export function customFoods(state) {
   const map = new Map();
+  const keys = new Set(Object.keys(state.foods || {}));
+  for (const k of Object.keys(state.status)) if (k.startsWith("x:")) keys.add(k);
+  for (const k of keys) map.set(k, foodInfo(k));
   for (const src of [...state.trials, ...state.items]) {
     if (!src.food.startsWith("x:")) continue;
     const prev = map.get(src.food);
-    map.set(src.food, {
-      ...foodInfo(src.food),
-      name: src.name || prev?.name || src.food.slice(2),
-      group: src.group || prev?.group || null,
-    });
+    map.set(src.food, foodInfo(src.food, { name: src.name || prev?.name, group: src.group || prev?.group }));
   }
   return map;
 }
@@ -227,7 +245,8 @@ export function groupsOfDay(state, date) {
 
 // Alimentos ya introducidos de un grupo / con un nutriente, para sugerir.
 export function safeFoodsWith(state, { group, nutrient }) {
-  return FOODS.filter(
+  const all = [...FOODS, ...[...customFoods(state).values()].map((f) => ({ ...f, id: f.key }))];
+  return all.filter(
     (f) => statusOf(state, f.id) === "seguro" && (!group || f.group === group) && (!nutrient || f.nutrients.includes(nutrient))
   );
 }

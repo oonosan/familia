@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ALLERGENS, FOODS, GROUPS, GROUP_BY_ID } from "./foods";
 import { STATUS_LABEL, capitalize, customFoods, customKey, statusOf } from "./logic";
 
@@ -70,6 +70,7 @@ export function Modal({ title, onClose, children }) {
 export function FoodPicker({ state, onPick, onlyNew = false, exclude = new Set() }) {
   const [query, setQuery] = useState("");
   const [customGroup, setCustomGroup] = useState("");
+  const inputRef = useRef(null);
 
   const q = normalize(query.trim());
 
@@ -92,7 +93,7 @@ export function FoodPicker({ state, onPick, onlyNew = false, exclude = new Set()
     }
     return [
       { title: "En prueba", foods: results.filter((f) => f.status === "prueba") },
-      { title: "Ya introducidos", foods: results.filter((f) => f.status === "seguro") },
+      { title: "Ya introducidos", foods: results.filter((f) => f.status === "seguro"), fold: true },
     ].filter((s) => s.foods.length);
   }, [results, q, onlyNew]);
 
@@ -100,13 +101,20 @@ export function FoodPicker({ state, onPick, onlyNew = false, exclude = new Set()
 
   function pickCustom() {
     const name = capitalize(query);
-    onPick({ key: customKey(name), name, group: customGroup || null, custom: true });
+    pick({ key: customKey(name), name, group: customGroup || null, custom: true });
+  }
+
+  // Al elegir un alimento se limpia el buscador y vuelve el foco para cargar otro.
+  function pick(food) {
+    onPick(food);
     setQuery("");
+    inputRef.current?.focus();
   }
 
   return (
     <div className="picker">
       <input
+        ref={inputRef}
         type="search"
         className="picker-search"
         placeholder={onlyNew ? "Buscar alimento nuevo…" : "Buscar alimento (ej. lentejas, huevo)…"}
@@ -116,18 +124,34 @@ export function FoodPicker({ state, onPick, onlyNew = false, exclude = new Set()
       />
       {!q && !onlyNew && <p className="hint">Escribí para buscar en todo el catálogo o cargar algo que no esté.</p>}
 
-      {sections.map((s, i) => (
-        <div key={s.title || i} className="picker-section">
-          {s.title && <h3 className="eyebrow">{s.title}</h3>}
+      {sections.map((s, i) => {
+        const chips = (
           <div className="chip-wrap">
             {s.foods.map((f) => (
-              <FoodChip key={f.key} name={f.name} group={f.group} status={f.status} onClick={() => onPick(f)}>
+              <FoodChip key={f.key} name={f.name} group={f.group} status={f.status} onClick={() => pick(f)}>
                 {f.allergen && <span className="chip-allergen" title={`Alérgeno: ${ALLERGENS[f.allergen]}`}> ⚑</span>}
               </FoodChip>
             ))}
           </div>
-        </div>
-      ))}
+        );
+        // Los ya introducidos quedan plegados: son muchos y se encuentran buscando.
+        if (s.fold) {
+          return (
+            <details key={s.title} className="picker-section picker-fold">
+              <summary className="eyebrow">
+                {s.title} <span className="picker-fold-count">· {s.foods.length}</span>
+              </summary>
+              {chips}
+            </details>
+          );
+        }
+        return (
+          <div key={s.title || i} className="picker-section">
+            {s.title && <h3 className="eyebrow">{s.title}</h3>}
+            {chips}
+          </div>
+        );
+      })}
 
       {q && results.length === 0 && <p className="hint">No está en el catálogo.</p>}
 
